@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ตารางเวรทีม</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+:root{--bg:#EFF4F4;--card:#fff;--ink:#12262B;--mute:#5A6E73;--line:#D5E0E1;--mine:#0B6E6E;--mine-bg:#DCF0EE;--warn:#8A5200;--warn-bg:#FBE9C6;--ok:#1F6B3A;--bad:#A12B2B;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0D1A1D;--card:#14262A;--ink:#E6F0F0;--mute:#92A9AD;--line:#253B40;--mine:#5CD6CA;--mine-bg:#11393A;--warn:#F2BA5E;--warn-bg:#3B2D10;--ok:#7BD59A;--bad:#F08A8A;--on:#0D1A1D}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.55 'IBM Plex Sans Thai',system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 24px)}
+main{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:15px;font-weight:500;color:var(--mute);margin:0 0 12px}
+button,select,input{font:inherit;color:inherit}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--mine);outline-offset:2px}
+.next{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:4px}
+.nrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px;color:var(--mute)}
+.time{font-size:36px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.meta{color:var(--mute);margin-bottom:8px}
+.chip{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;background:var(--mine-bg);color:var(--mine);justify-self:start}
+.chip.warn{background:var(--warn-bg);color:var(--warn)}
+.btn{border:1px solid var(--line);background:transparent;border-radius:10px;padding:9px 14px;cursor:pointer;min-height:40px}
+.btn.primary{background:var(--mine);border-color:var(--mine);color:var(--on);font-weight:500}
+.tabs{display:flex;gap:4px;margin:16px 0 8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px}
+.tabs button{flex:1;border:0;background:transparent;border-radius:9px;padding:8px;cursor:pointer;color:var(--mute)}
+.tabs button[aria-selected=true]{background:var(--mine-bg);color:var(--mine);font-weight:500}
+.grp{display:grid;grid-template-columns:92px 1fr;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.gd{color:var(--mute)}
+.it{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+.it .t{font-variant-numeric:tabular-nums}
+.it.me{color:var(--mine);font-weight:500}
+.empty{color:var(--mute);padding:20px 0}
+.form{display:grid;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:16px}
+.form label{display:grid;gap:4px;color:var(--mute);font-size:14px}
+.form select,.form input{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:42px}
+.sw{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;display:grid;gap:6px}
+.sw .acts{display:flex;gap:8px;flex-wrap:wrap}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);max-width:488px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;transition:opacity .2s;opacity:0;pointer-events:none}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="who">กำลังโหลด…</h1>
+  <section id="next" aria-live="polite"></section>
+  <nav class="tabs" role="tablist" aria-label="มุมมอง">
+    <button role="tab" data-t="mine" aria-selected="true">ของฉัน</button>
+    <button role="tab" data-t="team" aria-selected="false">ทีม</button>
+    <button role="tab" data-t="swap" aria-selected="false">แลกเวร</button>
+  </nav>
+  <section id="view"></section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+// ค่าเหล่านี้ไม่ใช่ความลับ (API ต้องมี LINE ID token ของพนักงานที่ลงทะเบียนแล้วจึงตอบ)
+const CFG = { LIFF_ID: 'ใส่ LIFF ID', API_URL: 'ใส่ URL ของ Apps Script ที่ลงท้ายด้วย /exec' };
+const TH_M = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const TH_D = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสฯ','ศุกร์','เสาร์'];
+let S = null, tab = 'mine', busy = false;
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' });
+const at = (d, t) => new Date(d + 'T' + t + ':00+07:00');
+const day = d => TH_D[new Date(d + 'T12:00:00+07:00').getUTCDay()] + ' ' + Number(d.slice(8, 10)) + ' ' + TH_M[Number(d.slice(5, 7)) - 1];
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3500); }
+
+async function call(action, data) {
+  try {
+    const r = await fetch(CFG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ action: action, idToken: liff.getIDToken() }, data || {})) });
+    return await r.json();
+  } catch (e) { return { ok: false, msg: 'เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่' }; }
+}
+async function load() {
+  S = await call('me');
+  if (!S.ok) { $('#who').textContent = S.msg || 'เปิดไม่ได้'; $('#next').innerHTML = ''; $('#view').innerHTML = ''; return; }
+  view();
+}
+
+function view() {
+  $('#who').textContent = S.me.name + (S.me.role === 'manager' ? ' (หัวหน้า)' : '');
+  hero();
+  document.querySelectorAll('[role=tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.t === tab)));
+  $('#view').innerHTML = tab === 'mine' ? list(S.shifts.filter(s => s.empId === S.me.id), false) : tab === 'team' ? list(S.shifts, true) : swapView();
+}
+
+function hero() {
+  const now = new Date(), n = S.shifts.find(s => s.empId === S.me.id && at(s.date, s.end) > now);
+  if (!n) { $('#next').innerHTML = '<div class="next"><div class="nrow">เวรถัดไป</div><div class="empty">ยังไม่มีเวรใน 30 วันข้างหน้า</div></div>'; return; }
+  const h = Math.round((at(n.date, n.start) - now) / 36e5);
+  const when = h <= 0 ? 'กำลังปฏิบัติงาน' : h < 24 ? 'อีก ' + h + ' ชั่วโมง' : 'อีก ' + Math.round(h / 24) + ' วัน';
+  $('#next').innerHTML = '<div class="next"><div class="nrow"><span>' + esc(day(n.date)) + '</span><span>' + when + '</span></div>' +
+    '<div class="time">' + esc(n.start) + '–' + esc(n.end) + '</div><div class="meta">' + esc(n.label) + ' ' + esc(n.place) + '</div>' +
+    (n.ackedAt ? '<span class="chip">รับทราบแล้ว ' + esc(n.ackedAt.slice(11, 16)) + ' น.</span>'
+      : '<button class="btn primary" data-act="ack" data-id="' + esc(n.id) + '">รับทราบ</button>') + '</div>';
+}
+
+function list(items, team) {
+  if (!items.length) return '<p class="empty">ยังไม่มีเวรใน 30 วันข้างหน้า</p>';
+  const g = {};
+  items.forEach(s => (g[s.date] = g[s.date] || []).push(s));
+  return Object.keys(g).map(d => '<div class="grp"><div class="gd">' + esc(day(d)) + '</div><div>' + g[d].map(s =>
+    '<div class="it' + (s.empId === S.me.id ? ' me' : '') + '"><span class="t">' + esc(s.start) + '–' + esc(s.end) + '</span><span>' +
+    esc(team ? s.empName : s.label) + '</span></div>').join('') + '</div></div>').join('');
+}
+
+function swapView() {
+  const t = today(), mine = S.shifts.filter(s => s.empId === S.me.id && s.date >= t), others = S.shifts.filter(s => s.empId !== S.me.id && s.date >= t);
+  const opt = (s, n) => '<option value="' + esc(s.id) + '">' + esc(day(s.date)) + ' ' + esc(s.start) + '–' + esc(s.end) + (n ? ' ' + esc(s.empName) : '') + '</option>';
+  const form = mine.length && others.length
+    ? '<div class="form"><label>เวรของฉันที่จะให้<select id="my">' + mine.map(s => opt(s)).join('') + '</select></label>' +
+      '<label>เวรของเพื่อนที่จะรับ<select id="tg">' + others.map(s => opt(s, 1)).join('') + '</select></label>' +
+      '<label>หมายเหตุ (ไม่บังคับ ไม่ต้องใส่ข้อมูลสุขภาพ)<input id="note" maxlength="100"></label>' +
+      '<button class="btn primary" data-act="create">ส่งคำขอแลกเวร</button></div>'
+    : '<p class="empty">ต้องมีทั้งเวรของคุณและของเพื่อนที่ยังไม่ถึง จึงจะขอแลกได้</p>';
+  return form + (S.swaps.length ? S.swaps.map(swapItem).join('') : '<p class="empty">ยังไม่มีคำขอแลกเวร</p>');
+}
+const act = (a, id, y, label, p) => '<button class="btn' + (p ? ' primary' : '') + '" data-act="' + a + '" data-id="' + esc(id) + '" data-y="' + y + '">' + label + '</button>';
+function swapItem(w) {
+  let b = '';
+  if (w.status === 'pending_target' && w.tgtId === S.me.id) b += act('respond', w.id, 1, 'ยอมรับ', 1) + act('respond', w.id, 0, 'ปฏิเสธ');
+  if (w.status === 'pending_manager' && S.me.role === 'manager') b += act('decide', w.id, 1, 'อนุมัติ', 1) + act('decide', w.id, 0, 'ไม่อนุมัติ');
+  if (w.reqId === S.me.id && (w.status === 'pending_target' || w.status === 'pending_manager')) b += act('cancel', w.id, 0, 'ยกเลิกคำขอ');
+  return '<div class="sw"><span class="chip' + (w.status.indexOf('pending') === 0 ? ' warn' : '') + '">' + esc(w.statusTh) + '</span>' +
+    '<div>' + esc(w.reqName) + ' และ ' + esc(w.tgtName) + '</div><div class="meta">' + esc(w.a) + ' แลกกับ ' + esc(w.b) + '</div>' +
+    (w.note ? '<div class="meta">หมายเหตุ: ' + esc(w.note) + '</div>' : '') + (b ? '<div class="acts">' + b + '</div>' : '') + '</div>';
+}
+
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act],[data-t]');
+  if (!el || busy) return;
+  if (el.dataset.t) { tab = el.dataset.t; return view(); }
+  const a = el.dataset.act, id = el.dataset.id, y = el.dataset.y === '1';
+  let req;
+  if (a === 'ack') req = ['ack', { shiftId: id }];
+  else if (a === 'cancel') req = ['swap_cancel', { swapId: id }];
+  else if (a === 'respond') req = ['swap_respond', { swapId: id, accept: y }];
+  else if (a === 'decide') req = ['swap_decide', { swapId: id, approve: y }];
+  else if (a === 'create') {
+    const my = $('#my').value, tg = $('#tg').value;
+    if (!my || !tg) return toast('เลือกเวรให้ครบทั้งสองช่อง');
+    req = ['swap_create', { myShiftId: my, targetShiftId: tg, note: $('#note').value }];
+  }
+  if (!req) return;
+  busy = true;
+  const r = await call(req[0], req[1]);
+  toast(r.msg || (r.ok ? 'เรียบร้อย' : 'ทำไม่สำเร็จ'));
+  await load();
+  busy = false;
+});
+
+(async () => {
+  try {
+    await liff.init({ liffId: CFG.LIFF_ID });
+    if (!liff.isLoggedIn()) { liff.login(); return; }
+    await load();
+  } catch (e) { $('#who').textContent = 'เปิดไม่ได้ ลองเปิดจากแอป LINE อีกครั้ง'; }
+})();
+</script>
+</body>
+</html>
