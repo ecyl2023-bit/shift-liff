@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ตารางเวรทีม</title>
+<title>ตารางกะทีม</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
@@ -50,7 +50,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   <nav class="tabs" role="tablist" aria-label="มุมมอง">
     <button role="tab" data-t="mine" aria-selected="true">ของฉัน</button>
     <button role="tab" data-t="team" aria-selected="false">ทีม</button>
-    <button role="tab" data-t="swap" aria-selected="false">แลกเวร</button>
+    <button role="tab" data-t="swap" aria-selected="false">แลกกะ</button>
   </nav>
   <section id="view"></section>
 </main>
@@ -93,7 +93,7 @@ function view() {
 
 function hero() {
   const now = new Date(), n = S.shifts.find(s => s.empId === S.me.id && endAt(s) > now);
-  if (!n) { $('#next').innerHTML = '<div class="next"><div class="nrow">เวรถัดไป</div><div class="empty">ยังไม่มีเวรใน 30 วันข้างหน้า</div></div>'; return; }
+  if (!n) { $('#next').innerHTML = '<div class="next"><div class="nrow">กะถัดไป</div><div class="empty">ยังไม่มีกะใน 30 วันข้างหน้า</div></div>'; return; }
   const h = Math.round((at(n.date, n.start) - now) / 36e5);
   const when = h <= 0 ? 'กำลังปฏิบัติงาน' : h < 24 ? 'อีก ' + h + ' ชั่วโมง' : 'อีก ' + Math.round(h / 24) + ' วัน';
   $('#next').innerHTML = '<div class="next"><div class="nrow"><span>' + esc(day(n.date)) + '</span><span>' + when + '</span></div>' +
@@ -103,7 +103,7 @@ function hero() {
 }
 
 function list(items, team) {
-  if (!items.length) return '<p class="empty">ยังไม่มีเวรใน 30 วันข้างหน้า</p>';
+  if (!items.length) return '<p class="empty">ยังไม่มีกะใน 30 วันข้างหน้า</p>';
   const g = {};
   items.forEach(s => (g[s.date] = g[s.date] || []).push(s));
   return Object.keys(g).map(d => '<div class="grp"><div class="gd">' + esc(day(d)) + '</div><div>' + g[d].map(s =>
@@ -115,12 +115,12 @@ function swapView() {
   const t = today(), mine = S.shifts.filter(s => s.empId === S.me.id && s.date >= t && s.canSwap !== false), others = S.shifts.filter(s => s.empId !== S.me.id && s.date >= t && s.canSwap !== false);
   const opt = (s, n) => '<option value="' + esc(s.id) + '">' + esc(day(s.date)) + ' ' + esc(s.start) + '–' + esc(s.end) + (n ? ' ' + esc(s.empName) : '') + '</option>';
   const form = mine.length && others.length
-    ? '<div class="form"><label>เวรของฉันที่จะให้<select id="my">' + mine.map(s => opt(s)).join('') + '</select></label>' +
-      '<label>เวรของเพื่อนที่จะรับ<select id="tg">' + others.map(s => opt(s, 1)).join('') + '</select></label>' +
+    ? '<div class="form"><label>กะของฉันที่จะให้<select id="my">' + mine.map(s => opt(s)).join('') + '</select></label>' +
+      '<label>กะของเพื่อนที่จะรับ<select id="tg">' + others.map(s => opt(s, 1)).join('') + '</select></label>' +
       '<label>หมายเหตุ (ไม่บังคับ ไม่ต้องใส่ข้อมูลสุขภาพ)<input id="note" maxlength="100"></label>' +
-      '<button class="btn primary" data-act="create">ส่งคำขอแลกเวร</button></div>'
-    : '<p class="empty">ต้องมีทั้งเวรของคุณและของเพื่อนที่ยังไม่ถึงและแลกได้ (ไม่ใช่กะล่วงเวลา) จึงจะขอแลกได้</p>';
-  return form + (S.swaps.length ? S.swaps.map(swapItem).join('') : '<p class="empty">ยังไม่มีคำขอแลกเวร</p>');
+      '<button class="btn primary" data-act="create">ส่งคำขอแลกกะ</button></div>'
+    : '<p class="empty">ต้องมีทั้งกะของคุณและของเพื่อนที่ยังไม่ถึงและแลกได้ (ไม่ใช่กะล่วงเวลา) จึงจะขอแลกได้</p>';
+  return form + (S.swaps.length ? S.swaps.map(swapItem).join('') : '<p class="empty">ยังไม่มีคำขอแลกกะ</p>');
 }
 const act = (a, id, y, label, p) => '<button class="btn' + (p ? ' primary' : '') + '" data-act="' + a + '" data-id="' + esc(id) + '" data-y="' + y + '">' + label + '</button>';
 function swapItem(w) {
@@ -146,7 +146,7 @@ document.addEventListener('click', async e => {
   else if (a === 'decide') req = ['swap_decide', { swapId: id, approve: y }];
   else if (a === 'create') {
     const my = $('#my').value, tg = $('#tg').value;
-    if (!my || !tg) return toast('เลือกเวรให้ครบทั้งสองช่อง');
+    if (!my || !tg) return toast('เลือกกะให้ครบทั้งสองช่อง');
     req = ['swap_create', { myShiftId: my, targetShiftId: tg, note: $('#note').value }];
   }
   if (!req) return;
