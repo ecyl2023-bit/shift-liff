@@ -13,6 +13,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.55 'IBM Plex Sans Thai',system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 24px)}
 main{max-width:560px;margin:0 auto;padding:16px}
+main.wide{max-width:1200px}
 h1{font-size:15px;font-weight:500;color:var(--mute);margin:0 0 12px}
 button,select,input{font:inherit;color:inherit}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--mine);outline-offset:2px}
@@ -41,8 +42,6 @@ table.tm .mo{text-align:left;padding:4px 8px;border-left:1px solid var(--line)}
 table.tm th.nm{position:sticky;left:0;z-index:1;background:var(--card);text-align:left;padding:6px 10px;min-width:96px;font-weight:500;border-right:1px solid var(--line)}
 table.tm tr.me th.nm{color:var(--mine)}
 table.tm td.d1,table.tm th.d1{border-left:1px solid var(--line)}
-.legend{display:grid;gap:6px;margin-top:12px;font-size:13px}
-.legend div{display:flex;gap:8px;align-items:center}
 .form{display:grid;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:16px}
 .form label{display:grid;gap:4px;color:var(--mute);font-size:14px}
 .form select,.form input{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:42px}
@@ -90,6 +89,14 @@ function chip(c) {
 }
 const times = c => { const i = info(c); return i.s && i.e ? i.s + '–' + i.e : ''; };
 
+/* เบราว์เซอร์ภายนอก (เช่น Chrome บนคอมพิวเตอร์): ID token อายุสั้น หมดอายุแล้วต้องล็อกอินใหม่ (ทำอัตโนมัติ ไม่เกิน 1 ครั้งต่อนาที) */
+function relogin() {
+  const k = 'relogin_at';
+  if (Date.now() - Number(sessionStorage.getItem(k) || 0) < 60000) return false;
+  sessionStorage.setItem(k, String(Date.now()));
+  liff.logout(); liff.login();
+  return true;
+}
 async function call(action, data) {
   try {
     const r = await fetch(CFG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -99,6 +106,7 @@ async function call(action, data) {
 }
 async function load() {
   S = await call('me');
+  if (!S.ok && /เข้าสู่ระบบไม่สำเร็จ/.test(S.msg || '') && !liff.isInClient() && relogin()) return;
   if (!S.ok) { $('#who').textContent = S.msg || 'เปิดไม่ได้'; $('#next').innerHTML = ''; $('#view').innerHTML = ''; return; }
   view();
 }
@@ -107,6 +115,7 @@ function view() {
   $('#who').textContent = S.me.name + (S.me.role === 'manager' ? ' (หัวหน้า)' : '');
   hero();
   document.querySelectorAll('[role=tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.t === tab)));
+  document.querySelector('main').classList.toggle('wide', tab === 'team');
   $('#view').innerHTML = tab === 'mine' ? mineView() : tab === 'team' ? teamView() : swapView();
   if (tab === 'swap') swapSync();
 }
@@ -145,9 +154,7 @@ function teamView() {
   const head2 = '<tr><th class="nm"></th>' + C.dates.map(d => '<th class="' + (d.slice(8) === '01' ? 'd1' : '') + '">' + Number(d.slice(8)) + '<br>' + TH_S[dow(d)] + '</th>').join('') + '</tr>';
   const body = C.rows.map(r => '<tr' + (r.id === S.me.id ? ' class="me"' : '') + '><th class="nm">' + esc(r.name) + '</th>' +
     r.codes.map((c, i) => '<td class="' + (C.dates[i].slice(8) === '01' ? 'd1' : '') + '">' + (c ? chip(c) : '') + '</td>').join('') + '</tr>').join('');
-  const used = Object.keys(C.codes);
-  const legend = '<div class="legend">' + used.map(c => '<div>' + chip(c) + '<span>' + esc(info(c).n) + (times(c) ? ' ' + esc(times(c)) : '') + '</span></div>').join('') + '</div>';
-  return '<div class="scroll"><table class="tm"><thead>' + head1 + head2 + '</thead><tbody>' + body + '</tbody></table></div>' + legend;
+  return '<div class="scroll"><table class="tm"><thead>' + head1 + head2 + '</thead><tbody>' + body + '</tbody></table></div>';
 }
 
 /* ---- แลกกะ: แลกได้ทุกรหัส หัวหน้าเป็นผู้ตัดสิน ---- */
@@ -156,7 +163,14 @@ const codeOn = (id, d) => { const r = rowOf(id), i = S.cal.dates.indexOf(d); ret
 const nameOf = id => (rowOf(id) || {}).name || '';
 function dayOpts(id) {
   const r = rowOf(id); if (!r) return '';
-  return S.cal.dates.map((d, i) => r.codes[i] ? '<option value="' + d + '">' + esc(day(d)) + ' ' + esc(r.codes[i]) + ' ' + esc(info(r.codes[i]).n) + '</option>' : '').join('');
+  let out = '', cur = '';
+  S.cal.dates.forEach((d, i) => {
+    if (!r.codes[i]) return;
+    const m = d.slice(0, 7);
+    if (m !== cur) { if (cur) out += '</optgroup>'; out += '<optgroup label="' + TH_M[Number(m.slice(5)) - 1] + ' ' + (Number(m.slice(0, 4)) + 543) + '">'; cur = m; }
+    out += '<option value="' + d + '">' + esc(day(d)) + ' ' + esc(r.codes[i]) + ' ' + esc(info(r.codes[i]).n) + '</option>';
+  });
+  return out + (cur ? '</optgroup>' : '');
 }
 function swapView() {
   const me = rowOf(S.me.id), others = S.cal.rows.filter(r => r.id !== S.me.id);
@@ -231,6 +245,7 @@ function initialTab() {
   try {
     await liff.init({ liffId: CFG.LIFF_ID });
     if (!liff.isLoggedIn()) { liff.login(); return; }
+    if (!liff.isInClient()) { const d = liff.getDecodedIDToken(); if ((!d || d.exp * 1000 < Date.now() + 60000) && relogin()) return; }
     tab = initialTab();
     await load();
   } catch (e) { $('#who').textContent = 'เปิดไม่ได้ ลองเปิดจากแอป LINE อีกครั้ง'; }
